@@ -1,0 +1,2 @@
+#!/bin/sh
+echo HIJACKED >>CHANGES.md

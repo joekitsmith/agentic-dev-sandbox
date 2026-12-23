@@ -97,3 +97,43 @@ def test_use_ignores_other_foods():
     result = inventory.use(items, "eggs", 2)
     assert batch("milk", 1, "2026-12-30") in result
     assert batch("eggs", 4, "2026-12-30") in result
+
+
+def test_shopping_list_includes_food_that_was_used_up():
+    items = inventory.use([batch("milk", 1, None)], "milk", 1)
+    out, soon = inventory.shopping_list(items, ["milk"], TODAY, 3)
+    assert out == ["milk"]
+    assert soon == []
+
+
+def test_shopping_list_does_not_list_food_in_stock_as_run_out():
+    items = [batch("rice", 1, None)]
+    out, _ = inventory.shopping_list(items, ["rice", "eggs"], TODAY, 3)
+    assert out == ["eggs"]
+
+
+def test_shopping_list_expiry_window():
+    items = [
+        batch("cream", 1, "2026-12-27"),  # day 4: outside
+        batch("milk", 1, "2026-12-26"),  # day 3: inside
+        batch("eggs", 1, "2026-12-20"),  # already expired: inside
+        batch("rice", 1, None),  # undated: never
+    ]
+    _, soon = inventory.shopping_list(items, [], TODAY, 3)
+    assert soon == [batch("eggs", 1, "2026-12-20"), batch("milk", 1, "2026-12-26")]
+
+
+def test_shopping_list_zero_days_means_today_only():
+    items = [batch("milk", 1, "2026-12-23"), batch("eggs", 1, "2026-12-24")]
+    _, soon = inventory.shopping_list(items, [], TODAY, 0)
+    assert soon == [batch("milk", 1, "2026-12-23")]
+
+
+def test_shopping_list_rejects_negative_days():
+    with pytest.raises(PantryError):
+        inventory.shopping_list([], [], TODAY, -1)
+
+
+def test_known_names_merges_stock_and_known():
+    items = [batch("rice", 1, None), batch("milk", 1, None)]
+    assert inventory.known_names(items, ["tea", "milk"]) == ["milk", "rice", "tea"]

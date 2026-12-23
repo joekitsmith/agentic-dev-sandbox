@@ -4,7 +4,7 @@ A batch is a dict: {"name": str, "quantity": int, "expires": "YYYY-MM-DD" or Non
 Functions return new lists and do not touch the disk.
 """
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 
 class PantryError(Exception):
@@ -93,3 +93,29 @@ def use(items, name, quantity):
         else:
             result.append(batch)
     return result
+
+
+def known_names(items, known):
+    """Every food name the pantry has seen: `known` plus the names in stock, sorted."""
+    return sorted(set(known) | {b["name"] for b in items})
+
+
+def shopping_list(items, known, today, days):
+    """Return (out, soon) for a shopping list.
+
+    out:  sorted names of known food with nothing left in stock.
+    soon: batches whose expiry date is on or before today + days (this includes
+          batches that have already expired), soonest first. Undated batches
+          are never included.
+    """
+    if days < 0:
+        raise PantryError(f"days must not be negative, got {days}")
+    cutoff = today + timedelta(days=days)
+    in_stock = {b["name"] for b in items if b["quantity"] > 0}
+    out = [name for name in known_names(items, known) if name not in in_stock]
+    soon = [
+        b
+        for b in sorted_batches(items)
+        if b["expires"] is not None and parse_date(b["expires"]) <= cutoff
+    ]
+    return out, soon
